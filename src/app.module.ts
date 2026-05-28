@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { CacheModule } from '@nestjs/cache-manager';
+import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
-import * as redisStore from 'cache-manager-redis-store';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LoggerModule } from 'nestjs-pino';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -13,21 +14,20 @@ import { LocationsModule } from './locations/locations.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { BrandsModule } from './brands/brands.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
+import { configModuleOpts } from './config/env.config';
+import { bullConfigOpts } from './config/bull.config';
+import { loggerModuleOpts } from './config/logger.config';
+import { appThrottlerProvider, throttlerModuleOpts } from './config/throttler.config';
+import { QueueModule } from './queue/queue.module';
+import { CacheModule } from './cache/cache.module';
+import { CronModule } from './cron/cron.module';
 
 @Module({
   imports: [
-    CacheModule.register({
-      isGlobal: true,
-      store: redisStore,
-      host: 'localhost',
-      port: 6379,
-    }),
-    BullModule.forRoot({
-      connection: {
-        host: 'localhost',
-        port: 6379,
-      },
-    }),
+    ConfigModule.forRoot({ ...configModuleOpts }),
+    LoggerModule.forRootAsync(loggerModuleOpts),
+    ThrottlerModule.forRootAsync(throttlerModuleOpts),
+    BullModule.forRootAsync(bullConfigOpts),
     PrismaModule,
     AuthModule,
     UsersModule,
@@ -37,8 +37,11 @@ import { SuppliersModule } from './suppliers/suppliers.module';
     InvitationsModule,
     BrandsModule,
     SuppliersModule,
+    QueueModule,
+    CacheModule,
+    CronModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, appThrottlerProvider],
 })
 export class AppModule {}

@@ -5,12 +5,16 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { AddBundleComponentDto } from './dto/add-bundle-component.dto';
 import { SubscriptionPlan, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { EnvConfig } from '../config/env.config';
 
 const PLAN_PRODUCT_LIMITS: Record<SubscriptionPlan, number | null> = {
   FREE: 100,
@@ -21,7 +25,11 @@ const PLAN_PRODUCT_LIMITS: Record<SubscriptionPlan, number | null> = {
 
 @Injectable()
 export class ProductsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @InjectQueue('product-import') private importQueue: Queue,
+    private config: ConfigService<EnvConfig>,
+  ) {}
 
   async findAll(
     organizationId: string,
@@ -321,5 +329,28 @@ export class ProductsService {
     if (!record) throw new NotFoundException('Bundle component not found');
 
     await this.prisma.bundleComponent.delete({ where: { id: componentId } });
+  }
+
+  async queueImport(
+    organizationId: string,
+    requesterId: string,
+    fileUrl: string,
+  ) {
+    const allowedBucket = this.config.get('aws', { infer: true })!.s3.importBucket;
+    if (allowedBucket) {
+      const host = new URL(fileUrl).hostname;
+      if (host !== allowedBucket) {
+        throw new BadRequestException(
+          'File URL must be from the configured S3 bucket',
+        );
+      }
+    }
+
+    const job = await this.importQueue.add('import', {
+      organizationId,
+      requesterId,
+      fileUrl,
+    });
+    return { jobId: job.id };
   }
 }

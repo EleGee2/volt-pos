@@ -12,11 +12,18 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  NotFoundException,
+  Sse,
 } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { Observable, interval } from 'rxjs';
+import { switchMap, takeWhile, map } from 'rxjs/operators';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { AddBundleComponentDto } from './dto/add-bundle-component.dto';
+import { ImportProductDto } from './dto/import-product.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -25,7 +32,10 @@ import { Role } from '../auth/roles.enum';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('products')
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    @InjectQueue('product-import') private importQueue: Queue,
+  ) {}
 
   @Get()
   @Roles(Role.CASHIER)
@@ -148,5 +158,60 @@ export class ProductsController {
       componentId,
     );
     return { message: 'Bundle component removed successfully', data: null };
+  }
+
+  // --- CSV Import ---
+
+  @Post('import')
+  @Roles(Role.MANAGER)
+  async queueImport(@Body() dto: ImportProductDto, @Request() req: any) {
+    const data = await this.productsService.queueImport(
+      req.user.organizationId,
+      req.user.sub,
+      dto.fileUrl,
+    );
+    return { message: 'Import job queued successfully', data };
+  }
+
+  @Sse('import/:jobId/events')
+  @Roles(Role.MANAGER)
+  importEvents(@Param('jobId') jobId: string): Observable<MessageEvent> {
+    return interval(500).pipe(
+      switchMap(async () => {
+        const job = await this.importQueue.getJob(jobId);
+        if (!job) throw new NotFoundException(`Import job ${jobId} not found`);
+        const state = await job.getState();
+        const progress = job.progress;
+        if (state === 'completed') {
+          return { state, result: job.returnvalue };
+        }
+        if (state === 'failed') {
+          return { state, error: job.failedReason };
+        }
+        return { state, ...(typeof progress === 'object' ? progress : { progress }) };
+      }),
+      takeWhile(
+        (payload) => payload.state !== 'completed' && payload.state !== 'failed',
+        true,
+      ),
+      map((payload) => ({ data: payload }) as MessageEvent),
+    );
+  }
+
+  @Get('import/:jobId/status')
+  @Roles(Role.MANAGER)
+  async importStatus(@Param('jobId') jobId: string) {
+    const job = await this.importQueue.getJob(jobId);
+    if (!job) throw new NotFoundException(`Import job ${jobId} not found`);
+    const state = await job.getState();
+    return {
+      message: 'Import job status retrieved',
+      data: {
+        state,
+        progress: job.progress,
+        ...(state === 'completed' ? { result: job.returnvalue } : {}),
+        ...(state === 'failed' ? { error: job.failedReason } : {}),
+      },
+    };
   }
 }
