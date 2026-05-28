@@ -11,9 +11,18 @@ export const phoneNumberSchema = Joi.string()
 
 export const currencySchema = Joi.string().length(3).uppercase();
 
+export const uuidParamSchema = Joi.object({
+  id: Joi.string().uuid().required(),
+}).unknown(false);
+
 export const paginationSchema = Joi.object({
-  page: Joi.number().positive().default(1),
-  size: Joi.number().positive().default(10),
+  page: Joi.number().integer().min(1).default(1),
+  size: Joi.number().integer().min(1).max(100).default(10),
+});
+
+export const listQuerySchema = Joi.object({
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(100).default(50),
 });
 
 type FromToSchemaVal = { from: string; to: string } & Record<string, unknown>;

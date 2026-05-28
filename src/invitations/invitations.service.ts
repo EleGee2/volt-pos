@@ -8,8 +8,7 @@ import {
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateInvitationDto } from './dto/create-invitation.dto';
-import { AcceptInvitationDto } from './dto/accept-invitation.dto';
+import { CreateInvitationArg, AcceptInvitationArg } from './types';
 import { UserRole } from '@prisma/client';
 
 const ROLE_LEVEL: Record<string, number> = {
@@ -29,7 +28,7 @@ export class InvitationsService {
     organizationId: string,
     requesterId: string,
     requesterRole: string,
-    dto: CreateInvitationDto,
+    dto: CreateInvitationArg,
   ) {
     // 1. Can only invite someone at a strictly lower role level
     if ((ROLE_LEVEL[dto.role] ?? 0) >= (ROLE_LEVEL[requesterRole] ?? 0)) {
@@ -162,7 +161,7 @@ export class InvitationsService {
     return { cancelled: { id, email: invitation.email } };
   }
 
-  async accept(dto: AcceptInvitationDto) {
+  async accept(dto: AcceptInvitationArg) {
     // Find a non-expired, non-accepted invitation for this email
     const invitations = await this.prisma.userInvitation.findMany({
       where: {

@@ -9,9 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateProductDto } from './dto/create-product.dto';
-import { UpdateProductDto } from './dto/update-product.dto';
-import { AddBundleComponentDto } from './dto/add-bundle-component.dto';
+import { CreateProductArg, UpdateProductArg, AddBundleComponentArg, } from './types';
 import { SubscriptionPlan, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { EnvConfig } from '../config/env.config';
@@ -92,7 +90,7 @@ export class ProductsService {
     return product;
   }
 
-  async create(organizationId: string, dto: CreateProductDto) {
+  async create(organizationId: string, dto: CreateProductArg) {
     // Fetch org to enforce plan limit from DB (not JWT which lacks plan field)
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
@@ -157,7 +155,7 @@ export class ProductsService {
         description: dto.description,
         imageUrl: dto.imageUrl,
         minSaleQty: dto.minSaleQty ?? 1,
-        attributes: dto.attributes,
+        attributes: dto.attributes as Prisma.InputJsonValue,
         parentProductId: dto.parentProductId,
         variantLabel: dto.variantLabel,
         brandId: dto.brandId,
@@ -170,7 +168,7 @@ export class ProductsService {
     id: string,
     organizationId: string,
     requesterId: string,
-    dto: UpdateProductDto,
+    dto: UpdateProductArg,
   ) {
     const product = await this.prisma.product.findFirst({
       where: { id, organizationId },
@@ -237,7 +235,7 @@ export class ProductsService {
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { managerId, managerPin, ...updateData } = dto;
-    return this.prisma.product.update({ where: { id }, data: updateData });
+    return this.prisma.product.update({ where: { id }, data: updateData as Prisma.ProductUncheckedUpdateInput });
   }
 
   async softDelete(id: string, organizationId: string) {
@@ -278,7 +276,7 @@ export class ProductsService {
   async addBundleComponent(
     productId: string,
     organizationId: string,
-    dto: AddBundleComponentDto,
+    dto: AddBundleComponentArg,
   ) {
     const bundle = await this.prisma.product.findFirst({
       where: { id: productId, organizationId },

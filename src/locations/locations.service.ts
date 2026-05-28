@@ -7,8 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateLocationDto } from './dto/create-location.dto';
-import { UpdateLocationDto } from './dto/update-location.dto';
+import { CreateLocationArg, UpdateLocationArg } from './types';
 
 @Injectable()
 export class LocationsService {
@@ -28,7 +27,7 @@ export class LocationsService {
     return location;
   }
 
-  create(organizationId: string, dto: CreateLocationDto) {
+  create(organizationId: string, dto: CreateLocationArg) {
     return this.prisma.location.create({
       data: {
         organizationId,
@@ -47,7 +46,7 @@ export class LocationsService {
     });
   }
 
-  async update(id: string, organizationId: string, dto: UpdateLocationDto) {
+  async update(id: string, organizationId: string, dto: UpdateLocationArg) {
     await this.findOne(id, organizationId);
     return this.prisma.location.update({ where: { id }, data: dto });
   }

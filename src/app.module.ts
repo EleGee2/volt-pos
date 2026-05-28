@@ -21,6 +21,7 @@ import { appThrottlerProvider, throttlerModuleOpts } from './config/throttler.co
 import { QueueModule } from './queue/queue.module';
 import { CacheModule } from './cache/cache.module';
 import { CronModule } from './cron/cron.module';
+import { appValidationProvider } from '@common/joi';
 
 @Module({
   imports: [
@@ -42,6 +43,6 @@ import { CronModule } from './cron/cron.module';
     CronModule,
   ],
   controllers: [AppController],
-  providers: [AppService, appThrottlerProvider],
+  providers: [AppService, appThrottlerProvider, appValidationProvider],
 })
 export class AppModule {}

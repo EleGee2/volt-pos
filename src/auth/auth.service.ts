@@ -14,7 +14,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { InvitationsService } from '../invitations/invitations.service';
-import { AcceptInvitationDto } from '../invitations/dto/accept-invitation.dto';
+import { AcceptInvitationDto } from './dto/req.dto';
 
 type SafeUser = Omit<User, 'passwordHash' | 'pinHash'>;
 
@@ -105,14 +105,9 @@ export class AuthService {
     };
 
     return {
-      success: true,
-      data: {
-        accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
-        refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
-        user: payload,
-      },
-      error: null,
-      meta: {},
+      accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
+      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
+      user: payload,
     };
   }
 
@@ -134,13 +129,8 @@ export class AuthService {
       };
 
       return {
-        success: true,
-        data: {
-          accessToken: this.jwtService.sign(newPayload, { expiresIn: '15m' }),
-          refreshToken: this.jwtService.sign(newPayload, { expiresIn: '30d' }),
-        },
-        error: null,
-        meta: {},
+        accessToken: this.jwtService.sign(newPayload, { expiresIn: '15m' }),
+        refreshToken: this.jwtService.sign(newPayload, { expiresIn: '30d' }),
       };
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
@@ -150,11 +140,8 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.usersService.findByEmail(dto.email);
     if (!user) {
-      // Return success anyway to prevent email enumeration attacks
-      return {
-        success: true,
-        message: 'If that email exists, a password reset link has been sent.',
-      };
+      // Return silently to prevent email enumeration attacks
+      return;
     }
 
     // Generate token
@@ -175,11 +162,6 @@ export class AuthService {
     console.log(
       `[DEV ONLY] Password reset token for ${user.email}: ${rawToken}`,
     );
-
-    return {
-      success: true,
-      message: 'If that email exists, a password reset link has been sent.',
-    };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
@@ -224,8 +206,6 @@ export class AuthService {
       where: { id: matchedTokenRecord.userId },
       data: { passwordHash: newPasswordHash },
     });
-
-    return { success: true, message: 'Password has been successfully reset.' };
   }
 
   async acceptInvitation(dto: AcceptInvitationDto) {
@@ -250,7 +230,5 @@ export class AuthService {
       where: { id: userId },
       data: { passwordHash: newPasswordHash },
     });
-
-    return { success: true, message: 'Password changed successfully' };
   }
 }

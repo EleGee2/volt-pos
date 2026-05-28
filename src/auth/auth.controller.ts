@@ -8,68 +8,131 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
-import { SignupDto } from './dto/signup.dto';
-import { ForgotPasswordDto } from './dto/forgot-password.dto';
-import { ResetPasswordDto } from './dto/reset-password.dto';
-import { ChangePasswordDto } from './dto/change-password.dto';
-import { AcceptInvitationDto } from '../invitations/dto/accept-invitation.dto';
+import { BodySchema } from '@common/joi';
+import { SuccessResponseObject } from '@common/utils';
+import {
+  signupSchema,
+  loginSchema,
+  refreshTokenSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  acceptInvitationSchema,
+  changePasswordSchema,
+} from './schema/req.schema';
+import {
+  SignupDto,
+  LoginDto,
+  RefreshTokenDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  AcceptInvitationDto,
+  ChangePasswordDto,
+} from './dto/req.dto';
+import { AuthTokenResDto, MessageResDto, ProfileResDto } from './dto/res.dto';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('signup')
-  async signup(@Body() signupDto: SignupDto) {
-    return this.authService.signup(signupDto);
+  @BodySchema(signupSchema)
+  @ApiOperation({ summary: 'Register a new organization and owner account' })
+  @ApiBody({ type: SignupDto })
+  @ApiCreatedResponse({ type: AuthTokenResDto })
+  async signup(@Body() dto: SignupDto): Promise<AuthTokenResDto> {
+    const data = await this.authService.signup(dto);
+    return new SuccessResponseObject('Signup successful', data);
   }
 
-  @UseGuards(LocalAuthGuard)
   @Post('login')
+  @UseGuards(LocalAuthGuard)
+  @BodySchema(loginSchema)
   @HttpCode(HttpStatus.OK)
-  login(@Request() req: any, @Body() loginDto: LoginDto) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const unused = loginDto; // keeping the parameter for validation
-    return this.authService.login(req.user);
+  @ApiOperation({ summary: 'Log in and receive JWT tokens' })
+  @ApiBody({ type: LoginDto })
+  @ApiOkResponse({ type: AuthTokenResDto })
+  login(@Request() req: Request & { user: any }): AuthTokenResDto {
+    const data = this.authService.login(req.user);
+    return new SuccessResponseObject('Login successful', data);
   }
 
   @Post('refresh')
+  @BodySchema(refreshTokenSchema)
   @HttpCode(HttpStatus.OK)
-  async refresh(@Body() refreshTokenDto: RefreshTokenDto) {
-    return this.authService.refreshTokens(refreshTokenDto.refreshToken);
+  @ApiOperation({ summary: 'Refresh JWT access token' })
+  @ApiBody({ type: RefreshTokenDto })
+  @ApiOkResponse({ type: AuthTokenResDto })
+  async refresh(@Body() dto: RefreshTokenDto): Promise<AuthTokenResDto> {
+    const data = await this.authService.refreshTokens(dto.refreshToken);
+    return new SuccessResponseObject('Token refreshed', data);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('profile')
-  getProfile(@Request() req: any) {
-    return req.user;
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiOkResponse({ type: ProfileResDto })
+  getProfile(@Request() req: Request & { user: any }): ProfileResDto {
+    return new SuccessResponseObject('Profile retrieved', req.user);
   }
 
   @Post('forgot-password')
-  async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(forgotPasswordDto);
+  @BodySchema(forgotPasswordSchema)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a password reset email' })
+  @ApiBody({ type: ForgotPasswordDto })
+  @ApiOkResponse({ type: MessageResDto })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<MessageResDto> {
+    await this.authService.forgotPassword(dto);
+    return new SuccessResponseObject('Password reset email sent if account exists', null);
   }
 
   @Post('reset-password')
-  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
-    return this.authService.resetPassword(resetPasswordDto);
+  @BodySchema(resetPasswordSchema)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset password using token from email' })
+  @ApiBody({ type: ResetPasswordDto })
+  @ApiOkResponse({ type: MessageResDto })
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<MessageResDto> {
+    await this.authService.resetPassword(dto);
+    return new SuccessResponseObject('Password reset successfully', null);
   }
 
   @Post('accept-invitation')
-  async acceptInvitation(@Body() dto: AcceptInvitationDto) {
-    return this.authService.acceptInvitation(dto);
+  @BodySchema(acceptInvitationSchema)
+  @ApiOperation({ summary: 'Accept an invitation and create account' })
+  @ApiBody({ type: AcceptInvitationDto })
+  @ApiCreatedResponse({ type: AuthTokenResDto })
+  async acceptInvitation(@Body() dto: AcceptInvitationDto): Promise<AuthTokenResDto> {
+    const data = await this.authService.acceptInvitation(dto);
+    return new SuccessResponseObject('Invitation accepted', data);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('change-password')
+  @UseGuards(JwtAuthGuard)
+  @BodySchema(changePasswordSchema)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change password for the authenticated user' })
+  @ApiBody({ type: ChangePasswordDto })
+  @ApiOkResponse({ type: MessageResDto })
   async changePassword(
-    @Request() req: any,
-    @Body() changePasswordDto: ChangePasswordDto,
-  ) {
-    return this.authService.changePassword(req.user.id, changePasswordDto);
+    @Request() req: Request & { user: any },
+    @Body() dto: ChangePasswordDto,
+  ): Promise<MessageResDto> {
+    await this.authService.changePassword(req.user.id, dto);
+    return new SuccessResponseObject('Password changed successfully', null);
   }
 }

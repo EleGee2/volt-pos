@@ -11,16 +11,33 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+} from '@nestjs/swagger';
 import { SuppliersService } from './suppliers.service';
-import { CreateSupplierDto } from './dto/create-supplier.dto';
-import { UpdateSupplierDto } from './dto/update-supplier.dto';
+import { BodySchema, QuerySchema, ParamSchema } from '@common/joi';
+import { SuccessResponseObject, PaginatedSuccessResponseObject } from '@common/utils';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/roles.enum';
+import {
+  supplierIdParamSchema,
+  listSuppliersQuerySchema,
+  createSupplierSchema,
+  updateSupplierSchema,
+} from './schema/req.schema';
+import { CreateSupplierDto, UpdateSupplierDto, ListSuppliersQueryDto } from './dto/req.dto';
+import { SupplierResDto, SuppliersListResDto } from './dto/res.dto';
 
+@ApiTags('Suppliers')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('suppliers')
 export class SuppliersController {
@@ -28,57 +45,65 @@ export class SuppliersController {
 
   @Get()
   @Roles(Role.MANAGER)
-  async findAll(
-    @Request() req: any,
-    @Query('search') search?: string,
-    @Query('page') page = '1',
-    @Query('limit') limit = '50',
-  ) {
+  @QuerySchema(listSuppliersQuerySchema)
+  @ApiOperation({ summary: 'List all suppliers' })
+  @ApiOkResponse({ type: SuppliersListResDto })
+  async findAll(@Query() query: ListSuppliersQueryDto, @Request() req: any) {
     const result = await this.suppliersService.findAll(
       req.user.organizationId,
-      search,
-      parseInt(page),
-      parseInt(limit),
+      query.search,
+      query.page,
+      query.limit,
     );
-    return { message: 'Suppliers retrieved successfully', ...result };
+    return new PaginatedSuccessResponseObject('Suppliers retrieved successfully', result.data, {
+      page: result.meta.page,
+      pages: result.meta.pages,
+      size: result.meta.limit,
+      total: result.meta.total,
+    });
   }
 
   @Get(':id')
   @Roles(Role.MANAGER)
-  async findOne(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: any,
-  ) {
+  @ParamSchema(supplierIdParamSchema)
+  @ApiOperation({ summary: 'Get a supplier by ID' })
+  @ApiOkResponse({ type: SupplierResDto })
+  async findOne(@Param('id') id: string, @Request() req: any) {
     const data = await this.suppliersService.findOne(id, req.user.organizationId);
-    return { message: 'Supplier retrieved successfully', data };
+    return new SuccessResponseObject('Supplier retrieved successfully', data);
   }
 
   @Post()
   @Roles(Role.MANAGER)
+  @BodySchema(createSupplierSchema)
+  @ApiOperation({ summary: 'Create a new supplier' })
+  @ApiBody({ type: CreateSupplierDto })
+  @ApiCreatedResponse({ type: SupplierResDto })
   async create(@Body() dto: CreateSupplierDto, @Request() req: any) {
     const data = await this.suppliersService.create(req.user.organizationId, dto);
-    return { message: 'Supplier created successfully', data };
+    return new SuccessResponseObject('Supplier created successfully', data);
   }
 
   @Patch(':id')
   @Roles(Role.MANAGER)
-  async update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateSupplierDto,
-    @Request() req: any,
-  ) {
+  @ParamSchema(supplierIdParamSchema)
+  @BodySchema(updateSupplierSchema)
+  @ApiOperation({ summary: 'Update a supplier' })
+  @ApiBody({ type: UpdateSupplierDto })
+  @ApiOkResponse({ type: SupplierResDto })
+  async update(@Param('id') id: string, @Body() dto: UpdateSupplierDto, @Request() req: any) {
     const data = await this.suppliersService.update(id, req.user.organizationId, dto);
-    return { message: 'Supplier updated successfully', data };
+    return new SuccessResponseObject('Supplier updated successfully', data);
   }
 
   @Delete(':id')
   @Roles(Role.OWNER)
+  @ParamSchema(supplierIdParamSchema)
   @HttpCode(HttpStatus.OK)
-  async remove(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: any,
-  ) {
+  @ApiOperation({ summary: 'Deactivate a supplier' })
+  @ApiOkResponse({ type: SupplierResDto })
+  async remove(@Param('id') id: string, @Request() req: any) {
     await this.suppliersService.remove(id, req.user.organizationId);
-    return { message: 'Supplier deleted successfully', data: null };
+    return new SuccessResponseObject('Supplier deleted successfully', null);
   }
 }

@@ -8,17 +8,34 @@ import {
   Query,
   Request,
   UseGuards,
-  ParseUUIDPipe,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiBody,
+  ApiOkResponse,
+  ApiCreatedResponse,
+} from '@nestjs/swagger';
 import { InvitationsService } from './invitations.service';
-import { CreateInvitationDto } from './dto/create-invitation.dto';
+import { BodySchema, QuerySchema, ParamSchema } from '@common/joi';
+import { SuccessResponseObject, PaginatedSuccessResponseObject } from '@common/utils';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/roles.enum';
+import {
+  invitationIdParamSchema,
+  listInvitationsQuerySchema,
+  createInvitationSchema,
+} from './schema/req.schema';
+import { CreateInvitationDto, ListInvitationsQueryDto } from './dto/req.dto';
+import { InvitationResDto, InvitationsListResDto } from './dto/res.dto';
 
+@ApiTags('Invitations')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('invitations')
 export class InvitationsController {
@@ -26,6 +43,10 @@ export class InvitationsController {
 
   @Post()
   @Roles(Role.MANAGER)
+  @BodySchema(createInvitationSchema)
+  @ApiOperation({ summary: 'Send an invitation to a new user' })
+  @ApiBody({ type: CreateInvitationDto })
+  @ApiCreatedResponse({ type: InvitationResDto })
   async create(@Body() dto: CreateInvitationDto, @Request() req: any) {
     const data = await this.invitationsService.create(
       req.user.organizationId,
@@ -33,49 +54,47 @@ export class InvitationsController {
       req.user.role,
       dto,
     );
-    return { message: 'Invitation sent successfully', data };
+    return new SuccessResponseObject('Invitation sent successfully', data);
   }
 
   @Get()
   @Roles(Role.MANAGER)
-  async findAll(
-    @Query('page') page = '1',
-    @Query('limit') limit = '50',
-    @Request() req: any,
-  ) {
+  @QuerySchema(listInvitationsQuerySchema)
+  @ApiOperation({ summary: 'List all invitations for the organization' })
+  @ApiOkResponse({ type: InvitationsListResDto })
+  async findAll(@Query() query: ListInvitationsQueryDto, @Request() req: any) {
     const result = await this.invitationsService.findAll(
       req.user.organizationId,
-      parseInt(page),
-      parseInt(limit),
+      query.page ?? 1,
+      query.limit ?? 50,
     );
-    return { message: 'Invitations retrieved successfully', ...result };
+    return new PaginatedSuccessResponseObject('Invitations retrieved successfully', result.data, {
+      page: result.meta.page,
+      pages: result.meta.pages,
+      size: result.meta.limit,
+      total: result.meta.total,
+    });
   }
 
   @Post(':id/resend')
   @Roles(Role.MANAGER)
+  @ParamSchema(invitationIdParamSchema)
   @HttpCode(HttpStatus.OK)
-  async resend(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: any,
-  ) {
-    const data = await this.invitationsService.resend(
-      id,
-      req.user.organizationId,
-    );
-    return { message: 'Invitation resent successfully', data };
+  @ApiOperation({ summary: 'Resend an invitation' })
+  @ApiOkResponse({ type: InvitationResDto })
+  async resend(@Param('id') id: string, @Request() req: any) {
+    const data = await this.invitationsService.resend(id, req.user.organizationId);
+    return new SuccessResponseObject('Invitation resent successfully', data);
   }
 
   @Delete(':id')
   @Roles(Role.OWNER)
+  @ParamSchema(invitationIdParamSchema)
   @HttpCode(HttpStatus.OK)
-  async cancel(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: any,
-  ) {
-    const data = await this.invitationsService.cancel(
-      id,
-      req.user.organizationId,
-    );
-    return { message: 'Invitation cancelled successfully', data };
+  @ApiOperation({ summary: 'Cancel a pending invitation' })
+  @ApiOkResponse({ type: InvitationResDto })
+  async cancel(@Param('id') id: string, @Request() req: any) {
+    const data = await this.invitationsService.cancel(id, req.user.organizationId);
+    return new SuccessResponseObject('Invitation cancelled successfully', data);
   }
 }

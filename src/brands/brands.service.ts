@@ -4,8 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateBrandDto } from './dto/create-brand.dto';
-import { UpdateBrandDto } from './dto/update-brand.dto';
+import { CreateBrandArg, UpdateBrandArg } from './types';
 
 @Injectable()
 export class BrandsService {
@@ -52,7 +51,7 @@ export class BrandsService {
     return brand;
   }
 
-  async create(organizationId: string, dto: CreateBrandDto) {
+  async create(organizationId: string, dto: CreateBrandArg) {
     try {
       return await this.prisma.brand.create({
         data: {
@@ -70,7 +69,7 @@ export class BrandsService {
     }
   }
 
-  async update(id: string, organizationId: string, dto: UpdateBrandDto) {
+  async update(id: string, organizationId: string, dto: UpdateBrandArg) {
     await this.findOne(id, organizationId);
     try {
       return await this.prisma.brand.update({ where: { id }, data: dto });
