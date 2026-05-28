@@ -11,8 +11,6 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  NotFoundException,
-  Sse,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,10 +20,6 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
 } from '@nestjs/swagger';
-import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
-import { Observable, interval } from 'rxjs';
-import { switchMap, takeWhile, map } from 'rxjs/operators';
 import { ProductsService } from './products.service';
 import { BodySchema, QuerySchema, ParamSchema } from '@common/joi';
 import { SuccessResponseObject, PaginatedSuccessResponseObject } from '@common/utils';
@@ -36,24 +30,20 @@ import { Role } from '../auth/roles.enum';
 import {
   productIdParamSchema,
   bundleComponentParamSchema,
-  jobIdParamSchema,
   listProductsQuerySchema,
   createProductSchema,
   updateProductSchema,
   addBundleComponentSchema,
-  importProductSchema,
 } from './schema/req.schema';
 import {
   CreateProductDto,
   UpdateProductDto,
   ListProductsQueryDto,
   AddBundleComponentDto,
-  ImportProductDto,
 } from './dto/req.dto';
 import {
   ProductResDto,
   ProductsListResDto,
-  ImportJobResDto,
 } from './dto/res.dto';
 
 @ApiTags('Products')
@@ -61,10 +51,7 @@ import {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('products')
 export class ProductsController {
-  constructor(
-    private readonly productsService: ProductsService,
-    @InjectQueue('product-import') private importQueue: Queue,
-  ) {}
+  constructor(private readonly productsService: ProductsService) {}
 
   @Get()
   @Roles(Role.CASHIER)
@@ -192,65 +179,5 @@ export class ProductsController {
   ) {
     await this.productsService.removeBundleComponent(id, req.user.organizationId, componentId);
     return new SuccessResponseObject('Bundle component removed successfully', null);
-  }
-
-  // ─── CSV Import ───────────────────────────────────────────────────────────
-
-  @Post('import')
-  @Roles(Role.MANAGER)
-  @BodySchema(importProductSchema)
-  @ApiOperation({ summary: 'Queue a CSV product import job' })
-  @ApiBody({ type: ImportProductDto })
-  @ApiCreatedResponse({ type: ImportJobResDto })
-  async queueImport(@Body() dto: ImportProductDto, @Request() req: any) {
-    const data = await this.productsService.queueImport(
-      req.user.organizationId,
-      req.user.sub,
-      dto.fileUrl,
-    );
-    return new SuccessResponseObject('Import job queued successfully', data);
-  }
-
-  @Sse('import/:jobId/events')
-  @Roles(Role.MANAGER)
-  @ApiOperation({ summary: 'Stream import job progress via SSE' })
-  importEvents(@Param('jobId') jobId: string): Observable<MessageEvent> {
-    return interval(500).pipe(
-      switchMap(async () => {
-        const job = await this.importQueue.getJob(jobId);
-        if (!job) throw new NotFoundException(`Import job ${jobId} not found`);
-        const state = await job.getState();
-        const progress = job.progress;
-        if (state === 'completed') {
-          return { state, result: job.returnvalue };
-        }
-        if (state === 'failed') {
-          return { state, error: job.failedReason };
-        }
-        return { state, ...(typeof progress === 'object' ? progress : { progress }) };
-      }),
-      takeWhile(
-        (payload) => payload.state !== 'completed' && payload.state !== 'failed',
-        true,
-      ),
-      map((payload) => ({ data: payload }) as MessageEvent),
-    );
-  }
-
-  @Get('import/:jobId/status')
-  @Roles(Role.MANAGER)
-  @ParamSchema(jobIdParamSchema)
-  @ApiOperation({ summary: 'Get import job status' })
-  @ApiOkResponse({ type: ImportJobResDto })
-  async importStatus(@Param('jobId') jobId: string) {
-    const job = await this.importQueue.getJob(jobId);
-    if (!job) throw new NotFoundException(`Import job ${jobId} not found`);
-    const state = await job.getState();
-    return new SuccessResponseObject('Import job status retrieved', {
-      state,
-      progress: job.progress,
-      ...(state === 'completed' ? { result: job.returnvalue } : {}),
-      ...(state === 'failed' ? { error: job.failedReason } : {}),
-    });
   }
 }

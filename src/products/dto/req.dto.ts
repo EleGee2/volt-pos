@@ -146,8 +146,3 @@ export class AddBundleComponentDto {
   @ApiProperty({ example: 2, description: 'Quantity of this component in the bundle' })
   quantity: number;
 }
-
-export class ImportProductDto {
-  @ApiProperty({ example: 'https://bucket.s3.amazonaws.com/products.csv', description: 'S3 URL of the CSV file' })
-  fileUrl: string;
-}

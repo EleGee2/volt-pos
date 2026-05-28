@@ -40,3 +40,7 @@ export const changePasswordSchema = Joi.object({
   currentPassword: Joi.string().required(),
   newPassword: Joi.string().min(8).required(),
 }).unknown(false);
+
+export const switchLocationSchema = Joi.object({
+  locationId: Joi.string().uuid().required(),
+}).unknown(false);

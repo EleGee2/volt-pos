@@ -14,6 +14,9 @@ export class AuthUserDto {
 
   @ApiPropertyOptional({ example: 'uuid', nullable: true })
   organizationId: string | null;
+
+  @ApiPropertyOptional({ example: 'uuid', nullable: true })
+  locationId: string | null;
 }
 
 export class AuthTokenDataDto {
@@ -60,4 +63,39 @@ export class ProfileResDto extends BaseResponseDto {
 export class MessageResDto extends BaseResponseDto {
   @ApiPropertyOptional({ nullable: true, example: null, type: Object })
   data?: null;
+}
+
+export class SwitchLocationDataDto {
+  @ApiProperty({ description: 'JWT access token scoped to the selected location' })
+  accessToken: string;
+
+  @ApiProperty({ description: 'JWT refresh token' })
+  refreshToken: string;
+
+  @ApiProperty({ example: 'uuid' })
+  locationId: string;
+}
+
+export class SwitchLocationResDto extends BaseResponseDto {
+  @ApiProperty({ type: SwitchLocationDataDto })
+  data: SwitchLocationDataDto;
+}
+
+export class LocationDataDto {
+  @ApiProperty({ example: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'Main Branch' })
+  name: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  addressCity: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  addressState: string | null;
+}
+
+export class LocationListResDto extends BaseResponseDto {
+  @ApiProperty({ type: [LocationDataDto] })
+  data: LocationDataDto[];
 }

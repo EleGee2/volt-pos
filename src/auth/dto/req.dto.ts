@@ -73,3 +73,8 @@ export class ChangePasswordDto {
   @ApiProperty({ example: 'newpassword123', minLength: 8 })
   newPassword: string;
 }
+
+export class SwitchLocationDto {
+  @ApiProperty({ example: 'uuid', description: 'ID of the location to switch to' })
+  locationId: string;
+}

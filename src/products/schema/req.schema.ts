@@ -9,10 +9,6 @@ export const bundleComponentParamSchema = Joi.object({
   componentId: Joi.string().uuid().required(),
 }).unknown(false);
 
-export const jobIdParamSchema = Joi.object({
-  jobId: Joi.string().required(),
-}).unknown(false);
-
 export const listProductsQuerySchema = Joi.object({
   search: Joi.string().trim().min(1).optional(),
   categoryId: Joi.string().uuid().optional(),
@@ -69,8 +65,4 @@ export const updateProductSchema = Joi.object({
 export const addBundleComponentSchema = Joi.object({
   componentProductId: Joi.string().uuid().required(),
   quantity: Joi.number().min(0.001).required(),
-}).unknown(false);
-
-export const importProductSchema = Joi.object({
-  fileUrl: Joi.string().uri({ scheme: ['https'] }).required(),
 }).unknown(false);

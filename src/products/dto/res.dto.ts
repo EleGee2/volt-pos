@@ -79,13 +79,3 @@ export class ProductsListResDto extends PaginatedResponseDto {
   @ApiProperty({ type: [ProductDataDto] })
   data: ProductDataDto[];
 }
-
-export class ImportJobDataDto {
-  @ApiProperty({ example: '42' })
-  jobId: string | undefined;
-}
-
-export class ImportJobResDto extends BaseResponseDto {
-  @ApiProperty({ type: ImportJobDataDto })
-  data: ImportJobDataDto;
-}

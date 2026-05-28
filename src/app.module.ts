@@ -22,6 +22,8 @@ import { QueueModule } from './queue/queue.module';
 import { CacheModule } from './cache/cache.module';
 import { CronModule } from './cron/cron.module';
 import { appValidationProvider } from '@common/joi';
+import { ImportModule } from './import/import.module';
+import { DownloadModule } from './download/download.module';
 
 @Module({
   imports: [
@@ -41,6 +43,8 @@ import { appValidationProvider } from '@common/joi';
     QueueModule,
     CacheModule,
     CronModule,
+    ImportModule,
+    DownloadModule,
   ],
   controllers: [AppController],
   providers: [AppService, appThrottlerProvider, appValidationProvider],

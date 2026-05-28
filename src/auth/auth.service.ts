@@ -23,6 +23,7 @@ type JwtPayload = {
   email: string;
   role: string;
   organizationId: string | null;
+  locationId: string | null;
 };
 
 @Injectable()
@@ -102,6 +103,7 @@ export class AuthService {
       email: String(user.email),
       role: String(user.role),
       organizationId: user.organizationId,
+      locationId: null,
     };
 
     return {
@@ -126,6 +128,7 @@ export class AuthService {
         email: String(user.email),
         role: String(user.role),
         organizationId: user.organizationId,
+        locationId: decoded.locationId ?? null,
       };
 
       return {
@@ -211,6 +214,53 @@ export class AuthService {
   async acceptInvitation(dto: AcceptInvitationDto) {
     const user = await this.invitationsService.accept(dto);
     return this.login(user);
+  }
+
+  async getMyLocations(userId: string, organizationId: string, role: string) {
+    const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.OWNER;
+    if (isAdmin) {
+      return this.prisma.location.findMany({
+        where: { organizationId, isActive: true },
+        orderBy: { name: 'asc' },
+      });
+    }
+    const assignments = await this.prisma.userLocation.findMany({
+      where: { userId },
+      include: { location: true },
+    });
+    return assignments.map((a) => a.location).filter((l) => l.isActive);
+  }
+
+  async switchLocation(userId: string, organizationId: string, role: string, locationId: string) {
+    const location = await this.prisma.location.findFirst({
+      where: { id: locationId, organizationId, isActive: true },
+    });
+    if (!location) throw new UnauthorizedException('Location not found or not accessible');
+
+    const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.OWNER;
+    if (!isAdmin) {
+      const assigned = await this.prisma.userLocation.findUnique({
+        where: { userId_locationId: { userId, locationId } },
+      });
+      if (!assigned) throw new UnauthorizedException('You are not assigned to this location');
+    }
+
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new UnauthorizedException('User not found');
+
+    const payload: JwtPayload = {
+      sub: userId,
+      email: user.email,
+      role: user.role,
+      organizationId,
+      locationId,
+    };
+
+    return {
+      accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
+      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
+      locationId,
+    };
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {

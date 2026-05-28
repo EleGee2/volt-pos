@@ -28,4 +28,9 @@ export interface JwtPayload {
   email: string;
   role: UserRole;
   organizationId: string | null;
+  locationId: string | null;
 }
+
+export type SwitchLocationArg = { locationId: string };
+
+export type GetMyLocationsArg = Record<never, never>;

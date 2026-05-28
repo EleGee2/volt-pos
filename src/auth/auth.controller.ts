@@ -29,6 +29,7 @@ import {
   resetPasswordSchema,
   acceptInvitationSchema,
   changePasswordSchema,
+  switchLocationSchema,
 } from './schema/req.schema';
 import {
   SignupDto,
@@ -38,8 +39,15 @@ import {
   ResetPasswordDto,
   AcceptInvitationDto,
   ChangePasswordDto,
+  SwitchLocationDto,
 } from './dto/req.dto';
-import { AuthTokenResDto, MessageResDto, ProfileResDto } from './dto/res.dto';
+import {
+  AuthTokenResDto,
+  MessageResDto,
+  ProfileResDto,
+  SwitchLocationResDto,
+  LocationListResDto,
+} from './dto/res.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -134,5 +142,40 @@ export class AuthController {
   ): Promise<MessageResDto> {
     await this.authService.changePassword(req.user.id, dto);
     return new SuccessResponseObject('Password changed successfully', null);
+  }
+
+  @Get('locations')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List locations the current user can switch to' })
+  @ApiOkResponse({ type: LocationListResDto })
+  async getMyLocations(@Request() req: Request & { user: any }): Promise<LocationListResDto> {
+    const data = await this.authService.getMyLocations(
+      req.user.id,
+      req.user.organizationId,
+      req.user.role,
+    );
+    return new SuccessResponseObject('Locations retrieved successfully', data);
+  }
+
+  @Post('switch-location')
+  @UseGuards(JwtAuthGuard)
+  @BodySchema(switchLocationSchema)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Switch active location and receive a location-scoped JWT' })
+  @ApiBody({ type: SwitchLocationDto })
+  @ApiOkResponse({ type: SwitchLocationResDto })
+  async switchLocation(
+    @Request() req: Request & { user: any },
+    @Body() dto: SwitchLocationDto,
+  ): Promise<SwitchLocationResDto> {
+    const data = await this.authService.switchLocation(
+      req.user.id,
+      req.user.organizationId,
+      req.user.role,
+      dto.locationId,
+    );
+    return new SuccessResponseObject('Location switched successfully', data);
   }
 }

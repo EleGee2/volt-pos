@@ -56,6 +56,14 @@ enum UserRole {
   CASHIER
 }
 
+enum ImportJobStatus {
+  PENDING
+  CHUNKING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model Organization {
   id                   String           @id @default(uuid()) @db.Uuid
   name                 String           @db.VarChar(255)
@@ -72,6 +80,7 @@ model Organization {
   invitations          UserInvitation[]
   brands               Brand[]
   suppliers            Supplier[]
+  importJobs           ImportJob[]
 
   @@map("organizations")
 }
@@ -120,6 +129,7 @@ model User {
   assignedLocations UserLocation[]   @relation("UserAssignments")
   madeAssignments   UserLocation[]   @relation("MadeAssignments")
   sentInvitations   UserInvitation[] @relation("InvitationsMade")
+  importJobs        ImportJob[]
 
   @@map("users")
 }
@@ -376,4 +386,42 @@ model UserInvitation {
 
   @@unique([organizationId, email])
   @@map("user_invitations")
+}
+
+model ImportJob {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  requestedById  String          @map("requested_by_id") @db.Uuid
+  entityType     String          @map("entity_type") @db.VarChar(50)
+  fileUrl        String          @map("file_url") @db.Text
+  status         ImportJobStatus @default(PENDING)
+  totalRows      Int             @default(0) @map("total_rows")
+  pendingBatches Int             @default(0) @map("pending_batches")
+  processedRows  Int             @default(0) @map("processed_rows")
+  createdCount   Int             @default(0) @map("created_count")
+  updatedCount   Int             @default(0) @map("updated_count")
+  skippedCount   Int             @default(0) @map("skipped_count")
+  errorCount     Int             @default(0) @map("error_count")
+  completedAt    DateTime?       @map("completed_at") @db.Timestamptz()
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz()
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  requestedBy  User            @relation(fields: [requestedById], references: [id])
+  errors       ImportJobError[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("import_jobs")
+}
+
+model ImportJobError {
+  id     String @id @default(uuid()) @db.Uuid
+  jobId  String @map("job_id") @db.Uuid
+  row    Int
+  sku    String @db.VarChar(100)
+  reason String @db.Text
+
+  job ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@map("import_job_errors")
 }
