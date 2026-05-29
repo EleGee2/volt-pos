@@ -65,6 +65,7 @@ export class ImportController {
       req.user.sub,
       'product',
       dto.fileUrl,
+      dto.quantityMode ?? 'set',
     );
     return new SuccessResponseObject('Import job queued successfully', data);
   }

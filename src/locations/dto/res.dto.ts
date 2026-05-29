@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BaseResponseDto, PaginatedResponseDto } from '@config/swagger.config';
-import { UserRole } from '@prisma/client';
 
 export class LocationDataDto {
   @ApiProperty({ example: 'uuid' })
@@ -72,9 +71,6 @@ class LocationUserDto {
   @ApiProperty({ example: 'john@acme.com' })
   email: string;
 
-  @ApiProperty({ enum: UserRole })
-  role: UserRole;
-
   @ApiProperty()
   isActive: boolean;
 
@@ -88,6 +84,9 @@ export class LocationUserDataDto {
 
   @ApiProperty()
   assignedAt: Date;
+
+  @ApiProperty({ example: 'CASHIER', enum: ['CASHIER', 'MANAGER', 'OWNER', 'SUPER_ADMIN'] })
+  role: string;
 
   @ApiProperty({ type: LocationUserDto })
   user: LocationUserDto;

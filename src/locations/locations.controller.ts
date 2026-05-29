@@ -148,6 +148,7 @@ export class LocationsController {
       req.user.id,
       req.user.role,
       dto.userId,
+      dto.role,
     );
     return new SuccessResponseObject('User assigned to location successfully', data);
   }

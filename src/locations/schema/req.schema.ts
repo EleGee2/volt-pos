@@ -15,6 +15,7 @@ export const listLocationUsersQuerySchema = Joi.object({
 
 export const assignUserSchema = Joi.object({
   userId: Joi.string().uuid().required(),
+  role: Joi.string().valid('CASHIER', 'MANAGER').required(),
 }).unknown(false);
 
 export const createLocationSchema = Joi.object({

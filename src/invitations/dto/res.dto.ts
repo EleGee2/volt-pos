@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import { RoleName } from '@prisma/client';
 import { BaseResponseDto, PaginatedResponseDto } from '@config/swagger.config';
 
 class InviterDto {
@@ -34,8 +34,8 @@ export class InvitationDataDto {
   @ApiProperty({ example: 'jane@acme.com' })
   email: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.CASHIER })
-  role: UserRole;
+  @ApiProperty({ enum: RoleName, example: RoleName.CASHIER })
+  role: RoleName;
 
   @ApiProperty()
   expiresAt: Date;

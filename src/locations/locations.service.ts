@@ -75,7 +75,7 @@ export class LocationsService {
     const skip = (page - 1) * limit;
 
     const [assignments, total] = await this.prisma.$transaction([
-      this.prisma.userLocation.findMany({
+      this.prisma.userLocationRole.findMany({
         where: { locationId },
         skip,
         take: limit,
@@ -86,21 +86,22 @@ export class LocationsService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
               isActive: true,
               createdAt: true,
             },
           },
+          role: { select: { name: true } },
         },
         orderBy: { assignedAt: 'desc' },
       }),
-      this.prisma.userLocation.count({ where: { locationId } }),
+      this.prisma.userLocationRole.count({ where: { locationId } }),
     ]);
 
     return {
       data: assignments.map((a) => ({
         assignmentId: a.id,
         assignedAt: a.assignedAt,
+        role: a.role.name,
         user: a.user,
       })),
       meta: { total, page, limit, pages: Math.ceil(total / limit) },
@@ -113,6 +114,7 @@ export class LocationsService {
     requesterId: string,
     requesterRole: string,
     targetUserId: string,
+    roleName: 'CASHIER' | 'MANAGER',
   ) {
     // 1. Verify location belongs to org
     const location = await this.prisma.location.findFirst({
@@ -122,9 +124,7 @@ export class LocationsService {
 
     // 2. Deactivated location
     if (!location.isActive) {
-      throw new BadRequestException(
-        'Cannot assign users to a deactivated location',
-      );
+      throw new BadRequestException('Cannot assign users to a deactivated location');
     }
 
     // 3. Verify target user belongs to same org
@@ -132,9 +132,7 @@ export class LocationsService {
       where: { id: targetUserId, organizationId },
     });
     if (!targetUser) {
-      throw new NotFoundException(
-        'User not found or does not belong to your organization',
-      );
+      throw new NotFoundException('User not found or does not belong to your organization');
     }
 
     // 4. Deactivated user
@@ -143,9 +141,8 @@ export class LocationsService {
     }
 
     // 5. MANAGER scope: can only assign to locations they are themselves assigned to
-    //    This also blocks MANAGER self-escalation to new locations
     if (requesterRole === 'MANAGER') {
-      const managerAssignment = await this.prisma.userLocation.findUnique({
+      const managerAssignment = await this.prisma.userLocationRole.findUnique({
         where: { userId_locationId: { userId: requesterId, locationId } },
       });
       if (!managerAssignment) {
@@ -155,10 +152,13 @@ export class LocationsService {
       }
     }
 
-    // 6. Create assignment — catch duplicate (P2002 → 409)
+    // 6. Resolve roleId from name
+    const roleRecord = await this.prisma.role.findUniqueOrThrow({ where: { name: roleName } });
+
+    // 7. Create assignment — catch duplicate (P2002 → 409)
     try {
-      return await this.prisma.userLocation.create({
-        data: { userId: targetUserId, locationId, assignedBy: requesterId },
+      const assignment = await this.prisma.userLocationRole.create({
+        data: { userId: targetUserId, locationId, roleId: roleRecord.id, assignedBy: requesterId },
         include: {
           user: {
             select: {
@@ -166,18 +166,21 @@ export class LocationsService {
               firstName: true,
               lastName: true,
               email: true,
-              role: true,
               isActive: true,
             },
           },
+          role: { select: { name: true } },
           location: { select: { id: true, name: true } },
         },
       });
+      return {
+        assignmentId: assignment.id,
+        role: assignment.role.name,
+        user: assignment.user,
+        location: assignment.location,
+      };
     } catch (err) {
-      if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2002'
-      ) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ConflictException('User is already assigned to this location');
       }
       throw err;
@@ -199,7 +202,7 @@ export class LocationsService {
 
     // 2. MANAGER scope check
     if (requesterRole === 'MANAGER') {
-      const managerAssignment = await this.prisma.userLocation.findUnique({
+      const managerAssignment = await this.prisma.userLocationRole.findUnique({
         where: { userId_locationId: { userId: requesterId, locationId } },
       });
       if (!managerAssignment) {
@@ -214,25 +217,19 @@ export class LocationsService {
       where: { id: targetUserId, organizationId },
     });
     if (!targetUser) {
-      throw new NotFoundException(
-        'User not found or does not belong to your organization',
-      );
+      throw new NotFoundException('User not found or does not belong to your organization');
     }
 
     // 4. Find assignment
-    const assignment = await this.prisma.userLocation.findUnique({
+    const assignment = await this.prisma.userLocationRole.findUnique({
       where: { userId_locationId: { userId: targetUserId, locationId } },
     });
     if (!assignment) {
-      throw new NotFoundException(
-        'This user is not assigned to this location',
-      );
+      throw new NotFoundException('This user is not assigned to this location');
     }
 
-    await this.prisma.userLocation.delete({ where: { id: assignment.id } });
+    await this.prisma.userLocationRole.delete({ where: { id: assignment.id } });
 
-    return {
-      unassigned: { userId: targetUserId, locationId },
-    };
+    return { unassigned: { userId: targetUserId, locationId } };
   }
 }

@@ -76,6 +76,9 @@ export class UpdateLocationDto {
 export class AssignUserDto {
   @ApiProperty({ example: 'uuid', description: 'ID of the user to assign' })
   userId: string;
+
+  @ApiProperty({ enum: ['CASHIER', 'MANAGER'], example: 'CASHIER', description: "User's role at this location" })
+  role: 'CASHIER' | 'MANAGER';
 }
 
 export class ListLocationUsersQueryDto {

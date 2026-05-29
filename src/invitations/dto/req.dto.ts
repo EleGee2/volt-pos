@@ -1,12 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
+import { RoleName } from '@prisma/client';
 
 export class CreateInvitationDto {
   @ApiProperty({ example: 'jane@acme.com', description: 'Email to invite' })
   email: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.CASHIER, description: 'Role to assign' })
-  role: UserRole;
+  @ApiProperty({ enum: RoleName, example: RoleName.CASHIER, description: 'Role to assign' })
+  role: RoleName;
 
   @ApiPropertyOptional({ example: 'uuid', description: 'Location to assign the user to' })
   locationId?: string;

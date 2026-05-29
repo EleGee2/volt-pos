@@ -12,4 +12,6 @@ export enum CronJob {
 export enum ImportJob {
     ImportProduct = 'import-product',
     ImportProductBatch = 'import-product-batch',
+    ImportInventoryChunk = 'import-inventory-chunk',
+    ImportInventoryBatch = 'import-inventory-batch',
 }

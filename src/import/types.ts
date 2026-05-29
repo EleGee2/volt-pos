@@ -1,11 +1,14 @@
 export type ImportEntityType = 'product';
 
+export type QuantityMode = 'set' | 'increment';
+
 export type ChunkerJobData = {
   importJobId: string;
   organizationId: string;
   requestedById: string;
   entityType: ImportEntityType;
   fileUrl: string;
+  quantityMode: QuantityMode;
 };
 
 export type BatchJobData = {
@@ -14,6 +17,22 @@ export type BatchJobData = {
   entityType: ImportEntityType;
   batchIndex: number;
   rows: ParsedRow[];
+};
+
+export type InventoryChunkJobData = {
+  importJobId: string;
+  organizationId: string;
+  fileUrl: string;
+  quantityMode: QuantityMode;
+};
+
+export type InventoryBatchJobData = {
+  importJobId: string;
+  organizationId: string;
+  batchIndex: number;
+  rows: ParsedRow[];
+  quantityMode: QuantityMode;
+  locationDictionary: Record<string, string>;
 };
 
 export type ParsedRow = {

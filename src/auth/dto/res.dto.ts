@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BaseResponseDto } from '@config/swagger.config';
-import { UserRole } from '@prisma/client';
 
 export class AuthUserDto {
   @ApiProperty({ example: 'uuid' })
@@ -9,8 +8,8 @@ export class AuthUserDto {
   @ApiProperty({ example: 'john@acme.com' })
   email: string;
 
-  @ApiProperty({ example: 'OWNER' })
-  role: string;
+  @ApiPropertyOptional({ example: 'OWNER', nullable: true })
+  role: string | null;
 
   @ApiPropertyOptional({ example: 'uuid', nullable: true })
   organizationId: string | null;
@@ -48,8 +47,8 @@ export class ProfileDataDto {
   @ApiProperty({ example: 'Doe' })
   lastName: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.OWNER })
-  role: UserRole;
+  @ApiPropertyOptional({ example: 'OWNER', nullable: true })
+  role: string | null;
 
   @ApiPropertyOptional({ example: 'uuid', nullable: true })
   organizationId: string | null;

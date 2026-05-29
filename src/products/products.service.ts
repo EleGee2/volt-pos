@@ -179,14 +179,17 @@ export class ProductsService {
       }
 
       const manager = await this.prisma.user.findFirst({
-        where: {
-          id: dto.managerId,
-          organizationId,
-          role: { in: ['MANAGER', 'OWNER', 'SUPER_ADMIN'] },
-          isActive: true,
-        },
+        where: { id: dto.managerId, organizationId, isActive: true },
       });
-      if (!manager) throw new NotFoundException('Manager not found');
+      const hasManagerRole = manager
+        ? await this.prisma.userLocationRole.findFirst({
+            where: {
+              userId: dto.managerId,
+              role: { name: { in: ['MANAGER', 'OWNER', 'SUPER_ADMIN'] } },
+            },
+          })
+        : null;
+      if (!manager || !hasManagerRole) throw new NotFoundException('Manager not found');
 
       const success =
         !!manager.pinHash &&

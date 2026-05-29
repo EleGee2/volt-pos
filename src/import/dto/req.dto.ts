@@ -3,6 +3,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class ImportProductDto {
   @ApiProperty({ example: 'https://bucket.s3.amazonaws.com/products.csv', description: 'HTTPS URL of the CSV file in S3' })
   fileUrl: string;
+
+  @ApiPropertyOptional({ enum: ['set', 'increment'], default: 'set', description: 'set: overwrite existing stock; increment: add to existing stock' })
+  quantityMode?: 'set' | 'increment';
 }
 
 export class ListImportJobsQueryDto {

@@ -9,7 +9,6 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInvitationArg, AcceptInvitationArg } from './types';
-import { UserRole } from '@prisma/client';
 
 const ROLE_LEVEL: Record<string, number> = {
   SUPER_ADMIN: 4,
@@ -204,7 +203,6 @@ export class InvitationsService {
           passwordHash,
           firstName: dto.firstName,
           lastName: dto.lastName,
-          role: matched!.role as UserRole,
         },
       });
 
@@ -213,15 +211,15 @@ export class InvitationsService {
         data: { acceptedAt: new Date() },
       });
 
-      if (matched!.locationId) {
-        await tx.userLocation.create({
-          data: {
-            userId: newUser.id,
-            locationId: matched!.locationId,
-            assignedBy: matched!.invitedBy,
-          },
-        });
-      }
+      const roleRecord = await tx.role.findUniqueOrThrow({ where: { name: matched!.role } });
+      await tx.userLocationRole.create({
+        data: {
+          userId: newUser.id,
+          locationId: matched!.locationId ?? null,
+          roleId: roleRecord.id,
+          assignedBy: matched!.invitedBy,
+        },
+      });
 
       return newUser;
     });

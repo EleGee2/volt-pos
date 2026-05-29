@@ -6,7 +6,7 @@ import {
 import { UsersService } from '../users/users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
-import { User, UserRole, SubscriptionPlan } from '@prisma/client';
+import { User, SubscriptionPlan } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { SignupDto } from './dto/signup.dto';
@@ -15,16 +15,10 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { InvitationsService } from '../invitations/invitations.service';
 import { AcceptInvitationDto } from './dto/req.dto';
+import { JwtPayload } from './types';
+import { resolveRoleForLocation } from './utils/resolve-role';
 
 type SafeUser = Omit<User, 'passwordHash' | 'pinHash'>;
-
-type JwtPayload = {
-  sub: string;
-  email: string;
-  role: string;
-  organizationId: string | null;
-  locationId: string | null;
-};
 
 @Injectable()
 export class AuthService {
@@ -44,10 +38,9 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const slug = dto.organizationName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
-    const result = await this.prisma.$transaction(async (tx) => {
+    const safeUser = await this.prisma.$transaction(async (tx) => {
       let org = await tx.organization.findUnique({ where: { slug } });
       if (org) {
-        // Just a simple safety mechanism for MVP to avoid slug collision
         throw new ConflictException(
           'Organization name too similar to an existing one',
         );
@@ -75,16 +68,20 @@ export class AuthService {
           passwordHash,
           firstName: dto.firstName,
           lastName: dto.lastName,
-          role: UserRole.OWNER,
         },
       });
 
+      const ownerRole = await tx.role.findUniqueOrThrow({ where: { name: 'OWNER' } });
+      await tx.userLocationRole.create({
+        data: { userId: user.id, locationId: null, roleId: ownerRole.id, assignedBy: user.id },
+      });
+
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { passwordHash: _, pinHash, ...safeUser } = user;
-      return safeUser;
+      const { passwordHash: _, pinHash, ...safe } = user;
+      return safe;
     });
 
-    return this.login(result);
+    return this.buildTokens(safeUser.id, safeUser.email, safeUser.organizationId, null);
   }
 
   async validateUser(email: string, pass: string): Promise<SafeUser | null> {
@@ -97,44 +94,18 @@ export class AuthService {
     return null;
   }
 
-  login(user: SafeUser) {
-    const payload: JwtPayload = {
-      sub: String(user.id),
-      email: String(user.email),
-      role: String(user.role),
-      organizationId: user.organizationId,
-      locationId: null,
-    };
-
-    return {
-      accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
-      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
-      user: payload,
-    };
+  async login(user: SafeUser) {
+    return this.buildTokens(user.id, user.email, user.organizationId, null);
   }
 
   async refreshTokens(refreshToken: string) {
     try {
       const decoded = this.jwtService.verify<JwtPayload>(refreshToken);
-      const payload = decoded;
 
-      const user = await this.usersService.findById(payload.sub);
-      if (!user) {
-        throw new UnauthorizedException('User not found');
-      }
+      const user = await this.usersService.findById(decoded.sub);
+      if (!user) throw new UnauthorizedException('User not found');
 
-      const newPayload: JwtPayload = {
-        sub: String(user.id),
-        email: String(user.email),
-        role: String(user.role),
-        organizationId: user.organizationId,
-        locationId: decoded.locationId ?? null,
-      };
-
-      return {
-        accessToken: this.jwtService.sign(newPayload, { expiresIn: '15m' }),
-        refreshToken: this.jwtService.sign(newPayload, { expiresIn: '30d' }),
-      };
+      return this.buildTokens(user.id, user.email, user.organizationId, decoded.locationId);
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
@@ -142,45 +113,25 @@ export class AuthService {
 
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.usersService.findByEmail(dto.email);
-    if (!user) {
-      // Return silently to prevent email enumeration attacks
-      return;
-    }
+    if (!user) return;
 
-    // Generate token
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = await bcrypt.hash(rawToken, 10);
-    // Token expires in 1 hour
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     await this.prisma.passwordResetToken.create({
-      data: {
-        userId: user.id,
-        tokenHash,
-        expiresAt,
-      },
+      data: { userId: user.id, tokenHash, expiresAt },
     });
 
-    // In a real app, send email here. For MVP/testing, log it.
-    console.log(
-      `[DEV ONLY] Password reset token for ${user.email}: ${rawToken}`,
-    );
+    console.log(`[DEV ONLY] Password reset token for ${user.email}: ${rawToken}`);
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    // 1. Find user by email first for O(1) lookup
     const user = await this.usersService.findByEmail(dto.email);
-    if (!user) {
-      throw new UnauthorizedException('Invalid email or password reset token');
-    }
+    if (!user) throw new UnauthorizedException('Invalid email or password reset token');
 
-    // 2. Fetch active tokens specifically for this user
     const userActiveTokens = await this.prisma.passwordResetToken.findMany({
-      where: {
-        userId: user.id,
-        isUsed: false,
-        expiresAt: { gt: new Date() },
-      },
+      where: { userId: user.id, isUsed: false, expiresAt: { gt: new Date() } },
     });
 
     let matchedTokenRecord: any | null = null;
@@ -192,18 +143,14 @@ export class AuthService {
     }
 
     if (!matchedTokenRecord) {
-      throw new UnauthorizedException(
-        'Invalid or expired password reset token',
-      );
+      throw new UnauthorizedException('Invalid or expired password reset token');
     }
 
-    // Mark token as used
     await this.prisma.passwordResetToken.update({
       where: { id: matchedTokenRecord.id },
       data: { isUsed: true },
     });
 
-    // Update password
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
       where: { id: matchedTokenRecord.userId },
@@ -213,37 +160,33 @@ export class AuthService {
 
   async acceptInvitation(dto: AcceptInvitationDto) {
     const user = await this.invitationsService.accept(dto);
-    return this.login(user);
+    return this.buildTokens(user.id, user.email, user.organizationId, null);
   }
 
-  async getMyLocations(userId: string, organizationId: string, role: string) {
-    const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.OWNER;
+  async getMyLocations(userId: string, organizationId: string, role: string | null) {
+    const isAdmin = role === 'SUPER_ADMIN' || role === 'OWNER';
     if (isAdmin) {
       return this.prisma.location.findMany({
         where: { organizationId, isActive: true },
         orderBy: { name: 'asc' },
       });
     }
-    const assignments = await this.prisma.userLocation.findMany({
-      where: { userId },
+    const assignments = await this.prisma.userLocationRole.findMany({
+      where: { userId, locationId: { not: null } },
       include: { location: true },
     });
-    return assignments.map((a) => a.location).filter((l) => l.isActive);
+    return assignments.map((a) => a.location!).filter((l) => l.isActive);
   }
 
-  async switchLocation(userId: string, organizationId: string, role: string, locationId: string) {
+  async switchLocation(userId: string, organizationId: string, locationId: string) {
     const location = await this.prisma.location.findFirst({
       where: { id: locationId, organizationId, isActive: true },
     });
     if (!location) throw new UnauthorizedException('Location not found or not accessible');
 
-    const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.OWNER;
-    if (!isAdmin) {
-      const assigned = await this.prisma.userLocation.findUnique({
-        where: { userId_locationId: { userId, locationId } },
-      });
-      if (!assigned) throw new UnauthorizedException('You are not assigned to this location');
-    }
+    // Resolve role at this location (specific or org-wide fallback)
+    const role = await resolveRoleForLocation(this.prisma, userId, locationId);
+    if (!role) throw new UnauthorizedException('You are not assigned to this location');
 
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException('User not found');
@@ -251,7 +194,7 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: userId,
       email: user.email,
-      role: user.role,
+      role,
       organizationId,
       locationId,
     };
@@ -267,18 +210,30 @@ export class AuthService {
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException('User not found');
 
-    const isValid = await bcrypt.compare(
-      dto.currentPassword,
-      user.passwordHash,
-    );
-    if (!isValid) {
-      throw new UnauthorizedException('Invalid current password');
-    }
+    const isValid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!isValid) throw new UnauthorizedException('Invalid current password');
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, 10);
     await this.prisma.user.update({
       where: { id: userId },
       data: { passwordHash: newPasswordHash },
     });
+  }
+
+  private async buildTokens(
+    userId: string,
+    email: string,
+    organizationId: string | null,
+    locationId: string | null,
+  ) {
+    const role = await resolveRoleForLocation(this.prisma, userId, locationId);
+
+    const payload: JwtPayload = { sub: userId, email, role, organizationId, locationId };
+
+    return {
+      accessToken: this.jwtService.sign(payload, { expiresIn: '15m' }),
+      refreshToken: this.jwtService.sign(payload, { expiresIn: '30d' }),
+      user: payload,
+    };
   }
 }
