@@ -6,6 +6,7 @@ import { ImportController } from './import.controller';
 import { ImportWorker } from './import.worker';
 import { ImportBatchWorker } from './import-batch.worker';
 import { ProductImportHandler } from './handlers/product.handler';
+import { InventoryImportHandler } from './handlers/inventory.handler';
 
 @Module({
   imports: [
@@ -27,6 +28,6 @@ import { ProductImportHandler } from './handlers/product.handler';
     }),
   ],
   controllers: [ImportController],
-  providers: [ImportService, ImportWorker, ImportBatchWorker, ProductImportHandler],
+  providers: [ImportService, ImportWorker, ImportBatchWorker, ProductImportHandler, InventoryImportHandler],
 })
 export class ImportModule {}

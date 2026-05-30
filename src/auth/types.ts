@@ -1,4 +1,3 @@
-import { UserRole } from '@prisma/client';
 import {
   SignupDto,
   LoginDto,
@@ -26,7 +25,7 @@ export type ChangePasswordArg = ChangePasswordDto;
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: UserRole;
+  role: string | null;
   organizationId: string | null;
   locationId: string | null;
 }

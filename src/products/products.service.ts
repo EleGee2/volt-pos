@@ -62,7 +62,7 @@ export class ProductsService {
     ]);
 
     return {
-      data,
+      data: data.map(serializeProduct),
       meta: { total, page, limit, pages: Math.ceil(total / limit) },
     };
   }
@@ -79,7 +79,7 @@ export class ProductsService {
       },
     });
     if (!product) throw new NotFoundException('Product not found');
-    return product;
+    return serializeProduct(product);
   }
 
   async create(organizationId: string, dto: CreateProductArg) {
@@ -131,7 +131,7 @@ export class ProductsService {
       throw new ConflictException(`SKU '${dto.sku}' already exists in your catalog`);
     }
 
-    return this.prisma.product.create({
+    const created = await this.prisma.product.create({
       data: {
         organizationId,
         name: dto.name,
@@ -154,6 +154,7 @@ export class ProductsService {
         supplierId: dto.supplierId,
       },
     });
+    return serializeProduct(created);
   }
 
   async update(
@@ -179,14 +180,17 @@ export class ProductsService {
       }
 
       const manager = await this.prisma.user.findFirst({
-        where: {
-          id: dto.managerId,
-          organizationId,
-          role: { in: ['MANAGER', 'OWNER', 'SUPER_ADMIN'] },
-          isActive: true,
-        },
+        where: { id: dto.managerId, organizationId, isActive: true },
       });
-      if (!manager) throw new NotFoundException('Manager not found');
+      const hasManagerRole = manager
+        ? await this.prisma.userLocationRole.findFirst({
+            where: {
+              userId: dto.managerId,
+              role: { name: { in: ['MANAGER', 'OWNER', 'SUPER_ADMIN'] } },
+            },
+          })
+        : null;
+      if (!manager || !hasManagerRole) throw new NotFoundException('Manager not found');
 
       const success =
         !!manager.pinHash &&
@@ -227,7 +231,8 @@ export class ProductsService {
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { managerId, managerPin, ...updateData } = dto;
-    return this.prisma.product.update({ where: { id }, data: updateData as Prisma.ProductUncheckedUpdateInput });
+    const updated = await this.prisma.product.update({ where: { id }, data: updateData as Prisma.ProductUncheckedUpdateInput });
+    return serializeProduct(updated);
   }
 
   async softDelete(id: string, organizationId: string) {
@@ -235,10 +240,11 @@ export class ProductsService {
       where: { id, organizationId },
     });
     if (!product) throw new NotFoundException('Product not found');
-    return this.prisma.product.update({
+    const deleted = await this.prisma.product.update({
       where: { id },
       data: { isActive: false },
     });
+    return serializeProduct(deleted);
   }
 
   async findVariants(productId: string, organizationId: string) {
@@ -247,10 +253,11 @@ export class ProductsService {
     });
     if (!parent) throw new NotFoundException('Product not found');
 
-    return this.prisma.product.findMany({
+    const variants = await this.prisma.product.findMany({
       where: { parentProductId: productId, organizationId, isActive: true },
       include: { category: true },
     });
+    return variants.map(serializeProduct);
   }
 
   async findBundleComponents(productId: string, organizationId: string) {
@@ -321,4 +328,21 @@ export class ProductsService {
     await this.prisma.bundleComponent.delete({ where: { id: componentId } });
   }
 
+}
+
+function serializeProduct<T extends Record<string, any>>(p: T): T & {
+  costPrice: number;
+  sellingPrice: number;
+  taxRate: number;
+  reorderLevel: number;
+  minSaleQty: number;
+} {
+  return {
+    ...p,
+    costPrice: Number(p.costPrice),
+    sellingPrice: Number(p.sellingPrice),
+    taxRate: Number(p.taxRate),
+    reorderLevel: Number(p.reorderLevel),
+    minSaleQty: Number(p.minSaleQty),
+  };
 }

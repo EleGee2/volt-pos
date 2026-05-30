@@ -6,6 +6,7 @@ export const importJobIdParamSchema = Joi.object({
 
 export const importProductSchema = Joi.object({
   fileUrl: Joi.string().uri({ scheme: ['https'] }).required(),
+  quantityMode: Joi.string().valid('set', 'increment').default('set'),
 }).unknown(false);
 
 export const listImportJobsQuerySchema = Joi.object({

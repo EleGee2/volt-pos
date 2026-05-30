@@ -5,7 +5,7 @@ import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { ImportJob, QueueName } from '../queue/constants';
 import { EnvConfig } from '../config/env.config';
-import { ImportEntityType, ChunkerJobData } from './types';
+import { ImportEntityType, QuantityMode, ChunkerJobData } from './types';
 
 @Injectable()
 export class ImportService {
@@ -20,8 +20,9 @@ export class ImportService {
     requestedById: string,
     entityType: ImportEntityType,
     fileUrl: string,
+    quantityMode: QuantityMode = 'set',
   ) {
-    const allowedBucket = this.config.get('aws', { infer: true })!.s3.importBucket;
+    const allowedBucket = this.config.get('aws', { infer: true })!.s3.bucket;
     if (allowedBucket) {
       const host = new URL(fileUrl).hostname;
       if (host !== allowedBucket) {
@@ -30,7 +31,7 @@ export class ImportService {
     }
 
     const record = await this.prisma.importJob.create({
-      data: { organizationId, requestedById, entityType, fileUrl },
+      data: { organizationId, requestedById, entityType, fileUrl, quantityMode },
     });
 
     const jobName: Record<ImportEntityType, ImportJob> = {
@@ -43,6 +44,7 @@ export class ImportService {
       requestedById,
       entityType,
       fileUrl,
+      quantityMode,
     };
 
     await this.importQueue.add(jobName[entityType], data, {

@@ -38,6 +38,9 @@ export class ImportJobDataDto {
   @ApiProperty({ example: 2 })
   errorCount: number;
 
+  @ApiProperty({ enum: ['set', 'increment'], example: 'set' })
+  quantityMode: string;
+
   @ApiPropertyOptional({ nullable: true })
   completedAt: Date | null;
 

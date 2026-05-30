@@ -71,8 +71,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Log in and receive JWT tokens' })
   @ApiBody({ type: LoginDto })
   @ApiOkResponse({ type: AuthTokenResDto })
-  login(@Request() req: Request & { user: any }): AuthTokenResDto {
-    const data = this.authService.login(req.user);
+  async login(@Request() req: Request & { user: any }): Promise<AuthTokenResDto> {
+    const data = await this.authService.login(req.user);
     return new SuccessResponseObject('Login successful', data);
   }
 
@@ -173,7 +173,6 @@ export class AuthController {
     const data = await this.authService.switchLocation(
       req.user.id,
       req.user.organizationId,
-      req.user.role,
       dto.locationId,
     );
     return new SuccessResponseObject('Location switched successfully', data);

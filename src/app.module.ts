@@ -24,6 +24,8 @@ import { CronModule } from './cron/cron.module';
 import { appValidationProvider } from '@common/joi';
 import { ImportModule } from './import/import.module';
 import { DownloadModule } from './download/download.module';
+import { S3Module } from './s3/s3.module';
+import { TransfersModule } from './transfers/transfers.module';
 
 @Module({
   imports: [
@@ -45,6 +47,8 @@ import { DownloadModule } from './download/download.module';
     CronModule,
     ImportModule,
     DownloadModule,
+    S3Module,
+    TransfersModule,
   ],
   controllers: [AppController],
   providers: [AppService, appThrottlerProvider, appValidationProvider],

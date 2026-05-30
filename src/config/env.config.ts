@@ -19,7 +19,14 @@ export interface EnvConfig {
   cache: { redis: { url: string } };
   cron: { init: string };
   jwt: { secret: string; expiry: StringValue };
-  aws: { s3: { importBucket: string } };
+  aws: {
+    s3: {
+      bucket: string;
+      region: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+    };
+  };
   logging: { level: string; requestLoggerEnabled: boolean };
   throttling: { ttl: number; limit: number };
 }
@@ -36,7 +43,14 @@ const config = (): EnvConfig => ({
     secret: process.env.JWT_SECRET!,
     expiry: process.env.JWT_EXPIRY! as StringValue,
   },
-  aws: { s3: { importBucket: process.env.AWS_S3_IMPORT_BUCKET! } },
+  aws: {
+    s3: {
+      bucket: process.env.AWS_S3_BUCKET!,
+      region: process.env.AWS_REGION!,
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+    },
+  },
   logging: {
     level: process.env.LOGGING_LEVEL!,
     requestLoggerEnabled: Boolean(+process.env.LOGGING_REQUEST_LOGGER_ENABLED!),
@@ -59,7 +73,10 @@ const configSchema = Joi.object({
   CRON_INIT: Joi.string().default('0 0 * * *'),
   JWT_SECRET: Joi.string().default('changeme-jwt-secret'),
   JWT_EXPIRY: Joi.string().default('15m'),
-  AWS_S3_IMPORT_BUCKET: Joi.string().allow('').default(''),
+  AWS_S3_BUCKET: Joi.string().allow('').default(''),
+  AWS_REGION: Joi.string().default('eu-west-1'),
+  AWS_ACCESS_KEY_ID: Joi.string().allow('').default(''),
+  AWS_SECRET_ACCESS_KEY: Joi.string().allow('').default(''),
   LOGGING_LEVEL: Joi.string().default('info'),
   LOGGING_REQUEST_LOGGER_ENABLED: Joi.string().allow('0', '1').default('1'),
   THROTTLING_TTL: Joi.string().default('10'),

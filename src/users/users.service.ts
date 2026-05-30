@@ -55,8 +55,8 @@ export class UsersService {
     const skip = (page - 1) * limit;
 
     const [assignments, total] = await this.prisma.$transaction([
-      this.prisma.userLocation.findMany({
-        where: { userId: targetUserId },
+      this.prisma.userLocationRole.findMany({
+        where: { userId: targetUserId, locationId: { not: null } },
         skip,
         take: limit,
         include: {
@@ -70,16 +70,18 @@ export class UsersService {
               currencyCode: true,
             },
           },
+          role: { select: { name: true } },
         },
         orderBy: { assignedAt: 'desc' },
       }),
-      this.prisma.userLocation.count({ where: { userId: targetUserId } }),
+      this.prisma.userLocationRole.count({ where: { userId: targetUserId, locationId: { not: null } } }),
     ]);
 
     return {
       data: assignments.map((a) => ({
         assignmentId: a.id,
         assignedAt: a.assignedAt,
+        role: a.role.name,
         location: a.location,
       })),
       meta: { total, page, limit, pages: Math.ceil(total / limit) },
