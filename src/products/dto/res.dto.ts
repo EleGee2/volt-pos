@@ -24,17 +24,17 @@ export class ProductDataDto {
   @ApiProperty({ enum: UnitOfMeasure })
   unitOfMeasure: UnitOfMeasure;
 
-  @ApiProperty({ example: '150.00' })
-  costPrice: string;
+  @ApiProperty({ example: 150.00 })
+  costPrice: number;
 
-  @ApiProperty({ example: '200.00' })
-  sellingPrice: string;
+  @ApiProperty({ example: 200.00 })
+  sellingPrice: number;
 
-  @ApiProperty({ example: '7.50' })
-  taxRate: string;
+  @ApiProperty({ example: 7.50 })
+  taxRate: number;
 
-  @ApiProperty({ example: '10.00' })
-  reorderLevel: string;
+  @ApiProperty({ example: 10.00 })
+  reorderLevel: number;
 
   @ApiProperty({ example: false })
   isBundle: boolean;
@@ -48,8 +48,8 @@ export class ProductDataDto {
   @ApiPropertyOptional({ nullable: true })
   imageUrl: string | null;
 
-  @ApiProperty({ example: '1.00' })
-  minSaleQty: string;
+  @ApiProperty({ example: 1.00 })
+  minSaleQty: number;
 
   @ApiPropertyOptional({ nullable: true })
   attributes: Record<string, unknown> | null;

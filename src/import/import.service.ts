@@ -22,7 +22,7 @@ export class ImportService {
     fileUrl: string,
     quantityMode: QuantityMode = 'set',
   ) {
-    const allowedBucket = this.config.get('aws', { infer: true })!.s3.importBucket;
+    const allowedBucket = this.config.get('aws', { infer: true })!.s3.bucket;
     if (allowedBucket) {
       const host = new URL(fileUrl).hostname;
       if (host !== allowedBucket) {

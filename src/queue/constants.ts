@@ -9,6 +9,11 @@ export enum CronJob {
     Init = 'init'
 }
 
+export enum DownloadJob {
+    ExportProduct  = 'export-product',
+    ExportCustomer = 'export-customer',
+}
+
 export enum ImportJob {
     ImportProduct = 'import-product',
     ImportProductBatch = 'import-product-batch',
